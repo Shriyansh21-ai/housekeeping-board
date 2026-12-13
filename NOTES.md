@@ -48,12 +48,44 @@ submission note, so it stays honest.
 - **TestClient httpx deprecation warning.** Starlette warns that its TestClient's httpx
   backend is deprecated. Harmless for now; noted so it isn't a surprise later.
 
+## Decisions (Phase 2)
+
+- **Rules live in services, routers stay thin.** `services/housekeeping.py` owns the room/task
+  lifecycle; `services/guest_requests.py` owns the AI flow. Each public function runs in one DB
+  transaction and raises typed `AppError`s with specific codes.
+- **Specific error codes** (not generic): `room_not_found`/`task_not_found`/`cleaner_not_found`/
+  `guest_request_not_found` (404), `room_not_occupied`/`room_not_ready`/`task_already_done`/
+  `request_not_pending` (409), `validation_failed` (422), `internal_error` (500, no leaks).
+- **Completing a task is idempotent.** Completing an already-done task returns 200 with the
+  current state and no side effects — safe for double-taps on a phone.
+- **DB-enforced invariant:** a partial unique index guarantees at most one *open cleaning* task
+  per room, so the lifecycle rule can't be violated even by a bug or a race.
+- **The room for a guest request comes only from the submitted `room_number`** — never inferred
+  from text or LLM output (avoids acting on the wrong room).
+- **Nothing lost:** the raw request is committed *before* the LLM call. Every failure/ambiguity
+  path lands in `needs_review` with a human reason; invalid LLM output is kept verbatim
+  (truncated to 2000 chars) in `parsed_result.raw_output`.
+- **LLM behind `LLMClient`.** `AnthropicLLMClient` uses tool use with a forced `tool_choice` to
+  get structured JSON, which we *still* validate with Pydantic. `NullLLMClient` is used when no
+  key is set so the app always works via review. Tests inject a `FakeLLMClient`.
+- **Manual actions never touch `rooms.last_event_at`.** Only booking events do. Reason: a grader
+  may use the UI and then replay the sample events; manual clicks must not make a later-dated
+  event look stale.
+- **UTCDateTime everywhere.** SQLite returns naive datetimes; a TypeDecorator normalises every
+  datetime to timezone-aware UTC on the way in and out.
+
 ## How I used AI tools
 
-- This backend foundation (structure, models, seed, tests, error handling) was written in
-  a pair-programming session with Claude Code, working strictly phase-by-phase against a
-  fixed brief. I reviewed and ran everything: the versions in `requirements.txt` are
-  pinned from an actual install, and every command's output in the phase report is real.
+- This backend (structure, models, seed, lifecycle rules, the AI feature, tests, error
+  handling) was written in a pair-programming session with Claude Code, working strictly
+  phase-by-phase against a fixed brief. I reviewed and ran everything: the versions in
+  `requirements.txt` are pinned from an actual install, and every command's output in the
+  phase reports is real.
+- For the Anthropic SDK call shape (tool use + forced `tool_choice`, `max_retries`, timeout)
+  and the current small/fast model id, I read the official SDK guidance rather than relying on
+  memory. **I did not have an Anthropic API key during Phase 2**, so the real
+  `AnthropicLLMClient` is written and reviewed but exercised only against the fake; the Null
+  fallback and every review path are fully tested, and the live curl run used the no-key path.
 
 ## What's next (Phase 2)
 

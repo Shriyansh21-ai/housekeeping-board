@@ -59,9 +59,42 @@ Tests use a fresh in-memory SQLite database per test.
 Copy `.env.example` to `backend/.env`. All LLM settings are optional; the app boots
 fine without them (the AI feature falls back to staff review).
 
-| Variable       | Default                      | Purpose                          |
-|----------------|------------------------------|----------------------------------|
-| `DATABASE_URL` | `sqlite:///./housekeeping.db`| Database connection (swap for Postgres) |
-| `LLM_PROVIDER` | _unset_                      | AI provider (Phase 2)            |
-| `LLM_API_KEY`  | _unset_                      | Server-only key, never sent to the client |
-| `LLM_MODEL`    | _unset_                      | Model name                       |
+| Variable              | Default                      | Purpose                          |
+|-----------------------|------------------------------|----------------------------------|
+| `DATABASE_URL`        | `sqlite:///./housekeeping.db`| Database connection (swap for Postgres) |
+| `LLM_PROVIDER`        | _unset_                      | `anthropic` to enable the real LLM; unset falls back to staff review |
+| `LLM_API_KEY`         | _unset_                      | Server-only key, never sent to the client |
+| `LLM_MODEL`           | _unset_                      | Model id (e.g. `claude-haiku-4-5`) |
+| `LLM_TIMEOUT_SECONDS` | `10`                         | Per-request LLM timeout          |
+
+## API
+
+All responses use one error shape: `{"error": "<machine_code>", "message": "<sentence>"}`.
+Every mutating endpoint returns the updated `RoomOut` (or `GuestRequestOut`) so the board
+updates without a second fetch.
+
+| Method | Path | Success | Summary / errors |
+|--------|------|---------|------------------|
+| GET  | `/api/health` | 200 | `{"status":"ok"}` |
+| GET  | `/api/rooms` | 200 | List of rooms, arriving-today first then by number |
+| GET  | `/api/rooms/{number}` | 200 | Room detail + last 10 done tasks + last 10 guest requests. 404 `room_not_found` |
+| POST | `/api/rooms/{number}/checkout` | 200 | occupied → dirty + one cleaning task; resets skip flag. 409 `room_not_occupied` |
+| POST | `/api/rooms/{number}/checkin` | 200 | ready → occupied (demo/tests). 409 `room_not_ready` |
+| GET  | `/api/cleaners` | 200 | `[{id, name}]` |
+| PATCH | `/api/tasks/{id}` | 200 | Body `{assigned_cleaner_id?, status?:"done"}`; ≥1 field (422). Returns the task's room. 404 `task_not_found`/`cleaner_not_found`, 409 `task_already_done` |
+| POST | `/api/guest-requests` | 201 | Body `{room_number, text}` (1–1000 chars). Runs the AI feature; always returns a record |
+| GET  | `/api/guest-requests?status=` | 200 | Newest first, limit 50; optional status filter |
+| POST | `/api/guest-requests/{id}/resolve` | 200 | Body `{room_number?, items[1..5]}`. 409 `request_not_pending` |
+| POST | `/api/guest-requests/{id}/dismiss` | 200 | 409 `request_not_pending` |
+
+**AI feature.** A guest request is saved (status `needs_review`) and committed before any LLM
+call, so nothing is lost on a crash or timeout. The room comes only from the submitted
+`room_number` — never inferred. Unknown room, non-occupied room, unclear/empty/invalid output,
+timeout, API error, or no key all end in `needs_review` with a human reason and no tasks. A
+clear request becomes `request` tasks and/or a `skip_cleaning` flag and is marked `processed`.
+Staff can `resolve` (turn into tasks) or `dismiss` a reviewed request; nothing is deleted.
+
+## Note on migrations
+
+There are no migrations (by design, for a single-service demo). If you change the models,
+delete `backend/housekeeping.db` and restart — the app recreates and reseeds it.
