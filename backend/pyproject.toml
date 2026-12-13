@@ -1,0 +1,4 @@
+[tool.pytest.ini_options]
+# Run pytest from backend/. Tests live in tests/ and import the app package.
+testpaths = ["tests"]
+addopts = "-ra"
