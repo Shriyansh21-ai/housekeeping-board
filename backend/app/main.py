@@ -11,6 +11,7 @@ from fastapi import FastAPI
 
 from app.db import SessionLocal, init_db
 from app.errors import register_error_handlers
+from app.routers import cleaners, guest_requests, rooms, tasks
 from app.seed import seed_if_empty
 
 logging.basicConfig(level=logging.INFO)
@@ -31,6 +32,11 @@ def create_app() -> FastAPI:
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    app.include_router(rooms.router)
+    app.include_router(tasks.router)
+    app.include_router(cleaners.router)
+    app.include_router(guest_requests.router)
 
     return app
 
