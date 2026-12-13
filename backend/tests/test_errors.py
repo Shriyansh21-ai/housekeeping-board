@@ -42,6 +42,25 @@ def test_invalid_body_returns_standard_error_shape():
     assert body["error"] == "validation_failed"
 
 
+def test_unexpected_exception_returns_internal_error():
+    app = FastAPI()
+    register_error_handlers(app)
+
+    @app.get("/boom")
+    def boom() -> dict:
+        raise RuntimeError("secret internal detail")
+
+    # raise_server_exceptions=False lets the handler run instead of re-raising.
+    test_client = TestClient(app, raise_server_exceptions=False)
+    resp = test_client.get("/boom")
+
+    assert resp.status_code == 500
+    body = resp.json()
+    assert set(body) == {"error", "message"}
+    assert body["error"] == "internal_error"
+    assert "secret internal detail" not in body["message"]  # internals not leaked
+
+
 def test_foreign_key_is_enforced(client, session_factory):
     # Inserting a task for a room that does not exist must fail.
     with session_factory() as db:
