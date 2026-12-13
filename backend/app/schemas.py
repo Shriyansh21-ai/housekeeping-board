@@ -215,3 +215,10 @@ class EventIn(BaseModel):
     type: Literal["checkin", "checkout"]
     room: str
     occurred_at: AwareDatetime  # naive datetimes are rejected with 422
+
+
+class EventOut(BaseModel):
+    event_id: str
+    outcome: Literal["applied", "duplicate", "stale", "ignored"]
+    detail: str
+    room: RoomOut

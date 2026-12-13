@@ -11,7 +11,7 @@ from fastapi import FastAPI
 
 from app.db import SessionLocal, init_db
 from app.errors import register_error_handlers
-from app.routers import cleaners, guest_requests, rooms, tasks
+from app.routers import cleaners, events, guest_requests, rooms, tasks
 from app.seed import seed_if_empty
 
 logging.basicConfig(level=logging.INFO)
@@ -37,6 +37,7 @@ def create_app() -> FastAPI:
     app.include_router(tasks.router)
     app.include_router(cleaners.router)
     app.include_router(guest_requests.router)
+    app.include_router(events.router)
 
     return app
 
