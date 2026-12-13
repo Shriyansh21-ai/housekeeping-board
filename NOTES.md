@@ -74,6 +74,19 @@ submission note, so it stays honest.
 - **UTCDateTime everywhere.** SQLite returns naive datetimes; a TypeDecorator normalises every
   datetime to timezone-aware UTC on the way in and out.
 
+## Decisions (Phase 2 stretch — booking events)
+
+- **Dedup on `event_id`**, apply only if `occurred_at` is strictly newer than `room.last_event_at`
+  (null = older than everything; exact tie is stale, so first-received wins). Duplicates return
+  200 so retries look successful. Effects reuse the manual `checkout`/`checkin` services — one
+  source of truth for the lifecycle.
+- **Known limitation (by design):** a check-in event on a *dirty* room is `ignored` ("room not
+  ready") — we don't fake-complete cleaning. Consequence: event order-independence holds only
+  when a room's checkout is processed before its later check-in (as in the sample). A full
+  reverse of a room's two events can leave it dirty instead of occupied. Acceptable for the demo;
+  a fuller fix would recompute state from the single newest event rather than applying
+  incrementally.
+
 ## How I used AI tools
 
 - This backend (structure, models, seed, lifecycle rules, the AI feature, tests, error
