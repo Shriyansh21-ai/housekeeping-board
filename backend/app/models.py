@@ -11,17 +11,17 @@ from datetime import datetime, timezone
 from sqlalchemy import (
     JSON,
     Boolean,
-    DateTime,
     Enum,
     ForeignKey,
     Index,
     Integer,
     String,
     Text,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db import Base
+from app.db import Base, UTCDateTime
 
 
 def utcnow() -> datetime:
@@ -47,7 +47,6 @@ class TaskStatus(str, enum.Enum):
 class TaskSource(str, enum.Enum):
     checkout = "checkout"
     guest_request = "guest_request"
-    staff = "staff"
 
 
 class GuestRequestStatus(str, enum.Enum):
@@ -75,7 +74,7 @@ class Room(Base):
     skip_cleaning_today: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     arrival_today: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     # Set later by booking-event processing (stretch goal); nullable until then.
-    last_event_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_event_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
     tasks: Mapped[list["Task"]] = relationship(back_populates="room")
 
@@ -97,16 +96,27 @@ class Task(Base):
     status: Mapped[TaskStatus] = mapped_column(_str_enum(TaskStatus), nullable=False, default=TaskStatus.open)
     assigned_cleaner_id: Mapped[int | None] = mapped_column(ForeignKey("cleaners.id"), nullable=True)
     source: Mapped[TaskSource] = mapped_column(_str_enum(TaskSource), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
-    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Traces a task back to the guest message that produced it (null otherwise).
+    guest_request_id: Mapped[int | None] = mapped_column(ForeignKey("guest_requests.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow)
+    completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
     room: Mapped["Room"] = relationship(back_populates="tasks")
     assigned_cleaner: Mapped["Cleaner | None"] = relationship()
 
-    # The board filters tasks by room and by status constantly; index both.
     __table_args__ = (
+        # The board filters tasks by room and by status constantly; index both.
         Index("ix_tasks_room_number", "room_number"),
         Index("ix_tasks_status", "status"),
+        # Enforce the lifecycle invariant in the DB: a room can have at most one
+        # OPEN cleaning task. Partial unique index on both SQLite and Postgres.
+        Index(
+            "uq_one_open_cleaning_per_room",
+            "room_number",
+            unique=True,
+            sqlite_where=text("type = 'cleaning' AND status = 'open'"),
+            postgresql_where=text("type = 'cleaning' AND status = 'open'"),
+        ),
     )
 
 
@@ -121,7 +131,7 @@ class GuestRequest(Base):
     # Raw LLM output / parsed tasks kept verbatim so nothing is silently lost.
     parsed_result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow)
 
 
 class BookingEvent(Base):
@@ -132,6 +142,6 @@ class BookingEvent(Base):
     event_id: Mapped[str] = mapped_column(String, unique=True, nullable=False)
     type: Mapped[BookingEventType] = mapped_column(_str_enum(BookingEventType), nullable=False)
     room_number: Mapped[str] = mapped_column(ForeignKey("rooms.number"), nullable=False)
-    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    occurred_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    received_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow)
     applied: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

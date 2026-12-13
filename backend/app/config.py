@@ -12,11 +12,12 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite:///./housekeeping.db"
 
-    # Optional LLM configuration. Absent values are fine in Phase 1; the AI
-    # feature in Phase 2 falls back to staff review when these are missing.
+    # Optional LLM configuration. Absent values are fine; the AI feature falls
+    # back to staff review when the provider/key are missing.
     llm_provider: str | None = None
     llm_api_key: str | None = None
     llm_model: str | None = None
+    llm_timeout_seconds: float = 10.0
 
 
 settings = Settings()
