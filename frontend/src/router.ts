@@ -6,7 +6,8 @@ import { useSyncExternalStore } from "react";
 export type Route =
   | { name: "board" }
   | { name: "requests" }
-  | { name: "guest"; room: string | null };
+  | { name: "guest"; room: string | null }
+  | { name: "notfound" };
 
 function urlKey(): string {
   return window.location.pathname + window.location.search;
@@ -14,11 +15,12 @@ function urlKey(): string {
 
 function parse(): Route {
   const { pathname, search } = window.location;
+  if (pathname === "/") return { name: "board" };
   if (pathname === "/requests") return { name: "requests" };
   if (pathname === "/guest") {
     return { name: "guest", room: new URLSearchParams(search).get("room") };
   }
-  return { name: "board" };
+  return { name: "notfound" };
 }
 
 // Cache the snapshot so useSyncExternalStore sees a stable reference until the URL

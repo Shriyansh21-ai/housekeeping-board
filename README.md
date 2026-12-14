@@ -26,6 +26,30 @@ housekeeping-board/
 └── .env.example          copy to .env; real keys never committed
 ```
 
+## Run the whole product (one service)
+
+This is the real shape of the app: **one** FastAPI service serves the built front end
+and the `/api` on the same origin (`:8000`). No proxy, no second server.
+
+```bash
+# 1. Build the front end (from frontend/)
+cd frontend
+npm ci
+npm run build
+
+# 2. Serve everything from the back end (from backend/, venv active — see below)
+cd ../backend
+uvicorn app.main:app --port 8000
+```
+
+Open http://localhost:8000 — the board, `/requests`, and `/guest` are all served from
+there, and they deep-link and hard-refresh (the server falls back to `index.html` for any
+non-API route). The API lives under `/api/*` and `/docs` keeps working.
+
+These commands work the same in PowerShell and bash. If `frontend/dist` is missing the
+server still boots API-only and logs one warning, so back-end development never needs a
+build. (For live-reload front-end work, use the two-terminal dev setup further down.)
+
 ## Backend: run it
 
 From `backend/`:
@@ -89,6 +113,7 @@ fine without them (the AI feature falls back to staff review).
 | Variable              | Default                      | Purpose                          |
 |-----------------------|------------------------------|----------------------------------|
 | `DATABASE_URL`        | `sqlite:///./housekeeping.db`| Database connection (swap for Postgres) |
+| `FRONTEND_DIST_DIR`   | `<repo>/frontend/dist`       | Built SPA to serve at the same origin; resolved relative to the repo. Missing → API-only + one warning |
 | `LLM_PROVIDER`        | _unset_                      | `anthropic` to enable the real LLM; unset falls back to staff review |
 | `LLM_API_KEY`         | _unset_                      | Server-only key, never sent to the client |
 | `LLM_MODEL`           | _unset_                      | Model id (e.g. `claude-haiku-4-5`) |
