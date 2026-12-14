@@ -31,14 +31,24 @@ housekeeping-board/
 This is the real shape of the app: **one** FastAPI service serves the built front end
 and the `/api` on the same origin (`:8000`). No proxy, no second server.
 
+This is the full sequence from a fresh clone, with no `.env` required (the AI
+feature falls back to staff review when no key is configured). The commands work
+the same in PowerShell and bash.
+
 ```bash
 # 1. Build the front end (from frontend/)
 cd frontend
 npm ci
 npm run build
 
-# 2. Serve everything from the back end (from backend/, venv active — see below)
+# 2. Install the back end (from backend/)
 cd ../backend
+python -m venv .venv
+source .venv/Scripts/activate      # Windows (Git Bash); .venv/bin/activate on macOS/Linux
+#                                    # PowerShell: .venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+# 3. Serve everything from one origin
 uvicorn app.main:app --port 8000
 ```
 
@@ -46,9 +56,9 @@ Open http://localhost:8000 — the board, `/requests`, and `/guest` are all serv
 there, and they deep-link and hard-refresh (the server falls back to `index.html` for any
 non-API route). The API lives under `/api/*` and `/docs` keeps working.
 
-These commands work the same in PowerShell and bash. If `frontend/dist` is missing the
-server still boots API-only and logs one warning, so back-end development never needs a
-build. (For live-reload front-end work, use the two-terminal dev setup further down.)
+If `frontend/dist` is missing the server still boots API-only and logs one warning, so
+back-end development never needs a build. (For live-reload front-end work, use the
+two-terminal dev setup further down.)
 
 ## Backend: run it
 
