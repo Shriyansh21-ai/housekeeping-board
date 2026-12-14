@@ -11,8 +11,10 @@ import { dirname, resolve } from "node:path";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SHOTS = resolve(__dirname, "../../docs/screenshots");
-const APP = "http://localhost:5173";
-const API = "http://127.0.0.1:8000";
+// Vite-proxy mode (default): APP on :5173, API on :8000. Single-origin mode:
+// set E2E_BASE_URL=http://127.0.0.1:8000 and the same origin serves both.
+const APP = process.env.E2E_BASE_URL || "http://localhost:5173";
+const API = process.env.E2E_API_URL || process.env.E2E_BASE_URL || "http://127.0.0.1:8000";
 
 const results = [];
 const consoleIssues = [];
