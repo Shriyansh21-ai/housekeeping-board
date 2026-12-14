@@ -6,7 +6,7 @@ with specific machine codes; routers stay thin.
 """
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.errors import ConflictError, NotFoundError
 from app.models import (
@@ -23,9 +23,13 @@ from app.models import (
 
 def list_rooms(db: Session) -> list[Room]:
     # Arriving-today rooms first (priority stretch), then by room number.
+    # Eager-load tasks and each task's cleaner so serialising the board is not
+    # N+1 (one query for rooms, one for their tasks, one for the cleaners).
     return list(
         db.scalars(
-            select(Room).order_by(Room.arrival_today.desc(), Room.number)
+            select(Room)
+            .order_by(Room.arrival_today.desc(), Room.number)
+            .options(selectinload(Room.tasks).selectinload(Task.assigned_cleaner))
         )
     )
 
