@@ -18,17 +18,19 @@ export function RoomCard({
   const cleaner =
     room.status === "dirty" ? cleaningTask(room)?.assigned_cleaner ?? null : null;
 
-  const label = `Room ${room.number}, ${STATUS_LABEL[room.status].toLowerCase()}, floor ${room.floor}. Open details.`;
-
+  // The button's accessible name comes from its visible text (so a speech-input
+  // user can say what they read); only the word "Room" is added for clarity.
   return (
     <button
       type="button"
       className={styles.card}
       data-status={room.status}
       onClick={() => onOpen(room)}
-      aria-label={label}
     >
-      <span className={styles.number}>{room.number}</span>
+      <span className={styles.number}>
+        <span className="sr-only">Room </span>
+        {room.number}
+      </span>
       <span className={styles.body}>
         <span className={styles.statusRow}>
           <span className={styles.statusChip} data-status={room.status}>

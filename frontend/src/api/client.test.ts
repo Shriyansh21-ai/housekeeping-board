@@ -21,7 +21,7 @@ describe("api client error mapping", () => {
         fakeResponse(409, JSON.stringify({ error: "room_not_occupied", message: "Room 101 is not occupied." })),
       ),
     );
-    const err = await request("/api/rooms/101/checkout", { method: "POST" }).catch((e) => e);
+    const err = (await request("/api/rooms/101/checkout", { method: "POST" }).catch((e) => e)) as ApiError;
     expect(err).toBeInstanceOf(ApiError);
     expect(err.code).toBe("room_not_occupied");
     expect(err.message).toBe("Room 101 is not occupied.");
@@ -35,7 +35,7 @@ describe("api client error mapping", () => {
         throw new TypeError("Failed to fetch");
       }),
     );
-    const err = await request("/api/rooms").catch((e) => e);
+    const err = (await request("/api/rooms").catch((e) => e)) as ApiError;
     expect(err).toBeInstanceOf(ApiError);
     expect(err.code).toBe("network");
     expect(err.status).toBeNull();
@@ -46,7 +46,7 @@ describe("api client error mapping", () => {
       "fetch",
       vi.fn(async () => fakeResponse(502, "<html>Bad Gateway</html>")),
     );
-    const err = await request("/api/rooms").catch((e) => e);
+    const err = (await request("/api/rooms").catch((e) => e)) as ApiError;
     expect(err).toBeInstanceOf(ApiError);
     expect(err.code).toBe("server");
     expect(err.status).toBe(502);

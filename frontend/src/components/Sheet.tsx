@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, type ReactNode } from "react";
 import { IconClose } from "./icons";
 import styles from "./Sheet.module.css";
 
@@ -24,6 +24,15 @@ export function Sheet({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
+  // All intentional closes (Esc, backdrop, X) go through Back so one history
+  // entry maps to one open sheet, and the hardware Back button closes it too.
+  const requestClose = useCallback(() => {
+    if (window.history.state?.sheet) window.history.back(); // -> popstate -> onClose
+    else onCloseRef.current();
+  }, []);
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
+
   // Focus management + trap + Esc. Runs once for the sheet's lifetime.
   useEffect(() => {
     const previouslyFocused = document.activeElement as HTMLElement | null;
@@ -35,7 +44,7 @@ export function Sheet({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onCloseRef.current();
+        requestCloseRef.current();
         return;
       }
       if (e.key !== "Tab") return;
@@ -64,19 +73,19 @@ export function Sheet({
     };
   }, []);
 
-  // Hardware / browser Back closes the sheet instead of leaving the page.
+  // Hardware / browser Back closes the sheet instead of leaving the page. The
+  // cleanup only removes the listener — it must NOT call history.back(), or
+  // StrictMode's mount→unmount→mount in dev would fire a popstate that the
+  // remounted listener catches and uses to close the just-opened sheet.
   useEffect(() => {
     window.history.pushState({ sheet: true }, "");
     const onPop = () => onCloseRef.current();
     window.addEventListener("popstate", onPop);
-    return () => {
-      window.removeEventListener("popstate", onPop);
-      if (window.history.state?.sheet) window.history.back();
-    };
+    return () => window.removeEventListener("popstate", onPop);
   }, []);
 
   return (
-    <div className={styles.backdrop} onMouseDown={onClose}>
+    <div className={styles.backdrop} onMouseDown={requestClose}>
       <div
         className={styles.sheet}
         role="dialog"
@@ -96,7 +105,7 @@ export function Sheet({
           <button
             type="button"
             className={styles.close}
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="Close"
           >
             <IconClose size={22} />
