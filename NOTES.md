@@ -111,6 +111,49 @@ submission note, so it stays honest.
 - **vitest bumped to v3** so it shares the single top-level Vite 6 (vitest 2 bundled a nested
   Vite 5, which made `@vitejs/plugin-react` types conflict in `vite.config.ts`).
 
+## Decisions (Phase 4 — full product integration)
+
+- **One service, single origin.** FastAPI now serves the built front end (`frontend/dist`)
+  and `/api` on the same port. `app/static.py` mounts `/assets` with a long immutable cache
+  and adds a catch-all that returns `index.html` (`no-cache`) for any non-API route, so
+  `/requests` and `/guest?room=103` deep-link and hard-refresh. `FRONTEND_DIST_DIR` is
+  resolved relative to the repo from the config file's location (not the cwd), so the server
+  finds `dist/` whether launched from `backend/` or the repo root. If `dist/` is missing it
+  boots API-only and logs one warning — tests and back-end dev never need a build. Unknown
+  `/api/*` paths and wrong methods still return the JSON error shape, never HTML. GZip on
+  responses over ~500 bytes.
+- **Refresh stays poll + focus.** 20s poll while visible + refetch on window focus. No SSE or
+  websockets — the board is low-churn and this is simpler and robust. The booking-events test
+  confirms the board catches up after a focus/poll without a manual reload.
+- **Checkout keeps no confirm and no undo** (restated as a deliberate Phase 4 decision). A
+  mis-tap turns a room dirty and creates a cleaning task. The double-tap test proves a rapid
+  double-click still creates exactly **one** cleaning task (DB partial unique index + pending
+  button). A real build would add an undo toast; out of scope here.
+- **Public read endpoints, no auth — known trade-off.** The board, the `/requests` inbox, and
+  every `GET /api/*` are unauthenticated, and `/guest` is deliberately public (guests use it).
+  Fine for a demo on a single link; a real deployment needs staff auth in front of the board
+  and the mutation endpoints. Flagged for Phase 5; I did **not** add auth (explicitly out of
+  scope this phase).
+- **N+1 removed on `GET /api/rooms`.** `selectinload(Room.tasks).selectinload(Task.assigned_cleaner)`
+  serialises the board in 2–3 queries instead of one per room. Regression-tested.
+- **Invariants are property-tested.** `test_invariants.py` runs ~200 seeded random operations
+  (manual + booking events, with duplicates/stale/invalid ops) and asserts after every step:
+  dirty ⇔ exactly one open cleaning task; never more than one; `completed_at` set ⇔ done;
+  processed guest-request tasks linked by `guest_request_id`. No violation found.
+- **Real-LLM gate is wired but NOT RUN.** I still have no Anthropic API key (it arrives at
+  final delivery), so `pytest -m live` self-skips and the real-AI browser journey is NOT DONE.
+  I verified against Anthropic's docs that the current small/fast model is `claude-haiku-4-5`
+  (there is no `claude-haiku-5-5`), set `LLM_MODEL` explicitly in `.env.example`, confirmed the
+  fallback id is valid, and confirmed the SDK call shape (tool use + forced `tool_choice`)
+  matches the docs for the pinned `anthropic` version. **No prompt tuning happened** because I
+  could not run the model — the before/after log is empty by necessity, and the 6 live prompts
+  are written and ready to run once a key exists.
+- **Degraded path verified without a key.** With no key the AI feature falls back to staff
+  review — guests get the one friendly message, the request shows up in `/requests` with the
+  staff reason ("LLM is not configured"), and staff can resolve it. The fresh-clone test (git
+  clone, no `.env`) confirmed the whole product builds, boots, seeds, serves the UI, and
+  degrades this way.
+
 ## How I used AI tools
 
 - This backend (structure, models, seed, lifecycle rules, the AI feature, tests, error
@@ -123,12 +166,21 @@ submission note, so it stays honest.
   memory. **I did not have an Anthropic API key during Phase 2**, so the real
   `AnthropicLLMClient` is written and reviewed but exercised only against the fake; the Null
   fallback and every review path are fully tested, and the live curl run used the no-key path.
+- Phase 4 verification was run for real, not described: 55 backend tests, 35 Phase 3 browser
+  journeys + 18 Phase 4 checks on the production build, the smoke script, and a from-scratch
+  `git clone` with no `.env`. Every count and outcome in `REPORT_PHASE4.md` is copied from an
+  actual run. The one thing I could not do is exercise the real model — still no key.
 
-## What's next (Phase 2)
+## What's next (Phase 5 — deployment)
 
-- Lifecycle endpoints: checkout → dirty + one cleaning task; complete task → ready;
-  assign cleaner; room list/detail.
-- AI feature: `LLMClient` interface + a fake for tests, parse a guest request into
-  tasks/notes, `needs_review` fallback on unclear input or LLM failure (nothing lost).
-- Validation + helpful errors on every endpoint.
-- Stretch (only if solid): idempotent/out-of-order booking events; arriving-today priority.
+- **Run the live-LLM gate.** Add the real key, run `pytest -m live` and the `--llm` smoke /
+  real-AI browser journey, record outputs and latency, and do any small prompt tuning the 6
+  prompts surface (before/after). This is the one thing Phase 4 could not complete.
+- **Deploy as one service** (single origin is already the shape). Pin a specific Python in a
+  Dockerfile; serve `uvicorn`/`gunicorn` behind the host's TLS. Pick host, region, and
+  persistence (SQLite file on a volume vs managed Postgres via `DATABASE_URL`).
+- **Auth in front of staff surfaces** — the board, `/requests`, and the mutation endpoints are
+  currently open; the guest page stays public. Needed before this is more than a demo link.
+- **Known gaps carried forward:** no migrations (`create_all` only); the booking-events
+  reverse-order limitation (check-in on a dirty room is ignored); no rate limiting. All called
+  out above and deferred by the brief.

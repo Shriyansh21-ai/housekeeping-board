@@ -18,7 +18,8 @@ housekeeping-board/
 │   │   ├── schemas.py    Pydantic v2 read models + error shape
 │   │   ├── errors.py     one error shape + exception handlers
 │   │   ├── seed.py       idempotent demo seed (10 rooms)
-│   │   └── main.py       create_app(), /api/health, startup init+seed
+│   │   ├── static.py     single-origin serving: dist/ + SPA fallback
+│   │   └── main.py       create_app(), /api/health, gzip, startup init+seed
 │   ├── tests/            pytest + FastAPI TestClient
 │   ├── requirements.txt  pinned dependencies
 │   └── pyproject.toml    pytest config
@@ -83,10 +84,44 @@ idempotent — restarting the server never duplicates data.
 From `backend/` (with the venv active):
 
 ```bash
-pytest -v
+pytest -v           # the default suite (fresh in-memory SQLite per test)
+pytest -m live -v   # real-LLM checks — skipped unless LLM_API_KEY is set
 ```
 
-Tests use a fresh in-memory SQLite database per test.
+The default run excludes the `live` tests. They hit the real provider, so they
+only run with `pytest -m live` and still self-skip when no key is configured.
+A randomized property test (`tests/test_invariants.py`) hammers the room
+lifecycle with ~200 seeded operations and asserts the core invariants after
+every step.
+
+### Smoke test (against a running server)
+
+`scripts/smoke.py` walks the live product end to end and is safe to run against a
+real instance — it checks a room out and back in, so it leaves state as it found
+it. Needs `httpx` (already in `requirements.txt`).
+
+```bash
+python scripts/smoke.py                         # default http://127.0.0.1:8000
+python scripts/smoke.py http://127.0.0.1:8000   # explicit base URL
+python scripts/smoke.py --llm                   # also exercise the real AI path
+```
+
+It prints PASS/FAIL per step and exits non-zero on any failure.
+
+### Browser end-to-end (Playwright)
+
+From `frontend/` (Chromium is installed with the dev dependencies):
+
+```bash
+# Against the two-terminal dev setup (Vite on :5173, API on :8000) — the default:
+npm run test:e2e
+
+# Against the single-origin production build on :8000 (build first, fresh DB):
+E2E_BASE_URL=http://127.0.0.1:8000 npm run test:e2e        # Phase 3 journeys
+E2E_BASE_URL=http://127.0.0.1:8000 npm run test:e2e:prod   # Phase 4 prod checks
+```
+
+Both harnesses save screenshots to `docs/screenshots/`.
 
 ## Frontend: run it
 
@@ -148,6 +183,13 @@ updates without a second fetch.
 | GET  | `/api/guest-requests?status=` | 200 | Newest first, limit 50; optional status filter |
 | POST | `/api/guest-requests/{id}/resolve` | 200 | Body `{room_number?, items[1..5]}`. 409 `request_not_pending` |
 | POST | `/api/guest-requests/{id}/dismiss` | 200 | 409 `request_not_pending` |
+| POST | `/api/events` | 200 | Booking event `{event_id, type, room, occurred_at}`; idempotent + order-tolerant. Outcome `applied`/`duplicate`/`stale`/`ignored` |
+
+Everything that is not `/api/*`, `/docs`, `/redoc`, or `/openapi.json` is served by
+the single-origin front end: `/assets/*` as immutable cached build output, and any
+other path falls back to `index.html` (HTTP 200) so client routes deep-link and
+hard-refresh. Unknown `/api/*` paths and wrong methods still return the JSON error
+shape (404/405), never HTML.
 
 **AI feature.** A guest request is saved (status `needs_review`) and committed before any LLM
 call, so nothing is lost on a crash or timeout. The room comes only from the submitted
