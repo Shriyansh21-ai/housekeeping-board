@@ -1,4 +1,9 @@
 [tool.pytest.ini_options]
 # Run pytest from backend/. Tests live in tests/ and import the app package.
 testpaths = ["tests"]
-addopts = "-ra"
+# `not live` keeps the real-LLM tests out of the default run; `pytest -m live`
+# opts into them (and they still self-skip unless LLM_API_KEY is set).
+addopts = "-ra -m 'not live'"
+markers = [
+    "live: hits the real LLM provider; excluded by default, run with -m live",
+]
