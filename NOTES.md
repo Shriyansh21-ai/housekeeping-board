@@ -87,6 +87,30 @@ submission note, so it stays honest.
   a fuller fix would recompute state from the single newest event rather than applying
   incrementally.
 
+## Decisions (Phase 3 — front end)
+
+- **No router library.** A ~50-line hand-written router (`router.ts`) over `location.pathname`
+  + `popstate` + `useSyncExternalStore` covers the three routes (`/`, `/requests`, `/guest`).
+  No dependency earns its weight for three routes.
+- **No confirmation dialogs for room actions** (checkout / mark cleaned / check-in). This keeps
+  the primary actions at 1–2 taps on a phone, which is the point of the tool. **Trade-off:
+  checkout has no undo** — a mis-tap turns an occupied room dirty and creates a cleaning task.
+  Accepted for the demo; a real build would add an undo toast or a soft confirm on checkout only.
+- **No optimistic updates.** Every mutation returns the updated `RoomOut`/`GuestRequestOut`;
+  buttons show a pending state and the server response replaces local state. Simpler and honest —
+  the UI never shows a state the server didn't confirm.
+- **Stale-refetch guard.** The 20s poll / focus refetch can finish *after* a mutation. A
+  monotonic `mutationVersion` means a fetch that started before a mutation is discarded instead
+  of clobbering the newer result. Unit-tested (`useRooms.test.ts`).
+- **Guests never see the staff-facing `error`.** `guestResult()` maps every `needs_review`
+  outcome to one friendly message regardless of cause; only `processed` reveals the understood
+  items. Unit-tested so it can't regress.
+- **Colour is reserved for status**, and status is never colour-only: every status has a label
+  and an inline-SVG icon. All text/background pairs are verified AA (contrast table in
+  `REPORT_PHASE3.md`); the sage "ready" ink was darkened to `#2B7554` to clear 4.5:1 on its tint.
+- **vitest bumped to v3** so it shares the single top-level Vite 6 (vitest 2 bundled a nested
+  Vite 5, which made `@vitejs/plugin-react` types conflict in `vite.config.ts`).
+
 ## How I used AI tools
 
 - This backend (structure, models, seed, lifecycle rules, the AI feature, tests, error

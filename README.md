@@ -54,6 +54,33 @@ pytest -v
 
 Tests use a fresh in-memory SQLite database per test.
 
+## Frontend: run it
+
+The front end is a Vite + React + TypeScript SPA (mobile-first). It talks to the API via a
+dev proxy, so run the back end first, then the front end.
+
+```bash
+# Terminal 1 — back end on :8000 (from backend/, venv active)
+uvicorn app.main:app --reload
+
+# Terminal 2 — front end on :5173 (from frontend/)
+npm install
+npm run dev
+```
+
+Then open http://localhost:5173. Vite proxies `/api/*` to `http://127.0.0.1:8000`, so there
+is no CORS setup. Routes:
+
+- `/` — staff board (rooms grouped by status)
+- `/requests` — staff review inbox
+- `/guest` — guest request page (`/guest?room=103` prefills the room)
+
+Other scripts (from `frontend/`): `npm run build`, `npm run preview`, `npm test`,
+`npm run typecheck`.
+
+To see the no-LLM-key review fallback end to end, start the back end on a fresh database
+(`rm backend/housekeeping.db`) with no `LLM_PROVIDER` set, then submit a guest request.
+
 ## Configuration
 
 Copy `.env.example` to `backend/.env`. All LLM settings are optional; the app boots
