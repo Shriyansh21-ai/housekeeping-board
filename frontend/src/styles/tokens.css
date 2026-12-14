@@ -1,0 +1,71 @@
+/* Design tokens: one source of truth for colour, space, type, radius, shadow.
+   Light mode only (deliberate restraint). Colour is reserved for status; the
+   neutral surfaces stay warm and quiet. Every text/background pair below is
+   verified AA — see the contrast table in REPORT_PHASE3.md. */
+
+:root {
+  /* Surfaces */
+  --bg: #f6f4ef; /* warm off-white page */
+  --surface: #ffffff; /* cards, sheet */
+  --surface-sunken: #efece5; /* skeletons, inset wells */
+  --line: #e4e0d8; /* hairline borders */
+
+  /* Text */
+  --ink: #1d2125; /* primary text + solid buttons */
+  --ink-muted: #5b636b; /* secondary text */
+  --on-ink: #ffffff; /* text on the ink fill */
+
+  /* Status: occupied (slate blue) */
+  --occupied-text: #3e5c8a;
+  --occupied-tint: #e8eef7;
+  /* Status: dirty (amber-terracotta) */
+  --dirty-text: #a5500f;
+  --dirty-tint: #fcebd6;
+  /* Status: ready (sage) */
+  --ready-text: #2b7554;
+  --ready-tint: #e1f2e9;
+
+  /* Feedback */
+  --danger-text: #b23b3b;
+  --danger-tint: #fbe8e6;
+
+  /* Focus ring (meets 3:1 against both bg and surface) */
+  --focus: #2f5bd0;
+
+  /* Spacing — 4px base */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-card: 14px;
+  --radius-pill: 999px;
+
+  /* Shadows (at most two, both soft) */
+  --shadow-1: 0 1px 2px rgba(29, 33, 37, 0.06), 0 1px 3px rgba(29, 33, 37, 0.04);
+  --shadow-2: 0 8px 28px rgba(29, 33, 37, 0.14);
+
+  /* Type */
+  --font-sans: "Figtree Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --text-xs: 0.75rem; /* 12 */
+  --text-sm: 0.875rem; /* 14 */
+  --text-base: 1rem; /* 16 */
+  --text-lg: 1.125rem; /* 18 */
+  --text-xl: 1.375rem; /* 22 */
+  --text-2xl: 1.75rem; /* 28 */
+  --text-room: 2.25rem; /* 36 — the hero room number */
+
+  /* Layout */
+  --header-h: 60px;
+  --tabbar-h: 56px;
+  --content-max: 1120px;
+
+  /* Motion */
+  --dur: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
