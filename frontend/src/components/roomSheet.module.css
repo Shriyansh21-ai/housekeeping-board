@@ -1,0 +1,190 @@
+/* Shared styles for the RoomSheet family (RoomSheet, RoomActions, RoomActivity). */
+
+.statusChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.statusChip[data-status="occupied"] {
+  color: var(--occupied-text);
+}
+.statusChip[data-status="dirty"] {
+  color: var(--dirty-text);
+}
+.statusChip[data-status="ready"] {
+  color: var(--ready-text);
+}
+
+.error {
+  padding: var(--space-3) var(--space-4);
+  background: var(--danger-tint);
+  border: 1px solid #f1cfca;
+  border-radius: var(--radius-sm);
+  color: var(--danger-text);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.primary,
+.secondary {
+  min-height: 48px;
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-base);
+  font-weight: 650;
+  border: 1px solid transparent;
+  transition: opacity var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+
+.primary {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.secondary {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.secondary:hover:not(:disabled) {
+  background: var(--surface-sunken);
+}
+
+.primary:disabled,
+.secondary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.fieldLabel {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sectionTitle {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.taskRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+}
+
+.taskTitle {
+  font-size: var(--text-base);
+  flex: 1;
+  min-width: 0;
+}
+
+.doneBtn {
+  flex: none;
+  min-height: 40px;
+  min-width: 64px;
+  padding: 0 var(--space-4);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+.doneBtn:hover:not(:disabled) {
+  border-color: var(--ink-muted);
+}
+.doneBtn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.grRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.grText {
+  font-size: var(--text-sm);
+}
+
+.grMeta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.grStatus {
+  font-weight: 700;
+}
+.grStatus[data-status="needs_review"] {
+  color: var(--dirty-text);
+}
+.grStatus[data-status="processed"] {
+  color: var(--ready-text);
+}
+.grStatus[data-status="dismissed"] {
+  color: var(--ink-muted);
+}
+
+.doneRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+
+.doneIcon {
+  color: var(--ready-text);
+  flex: none;
+}
+.doneRow .taskTitle {
+  color: var(--ink);
+  font-size: var(--text-sm);
+}

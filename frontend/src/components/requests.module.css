@@ -1,0 +1,221 @@
+/* Shared styles for the requests inbox (RequestCard + RequestEditor). */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-1);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.cardHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.roomLine {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.room {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.noRoom {
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--dirty-text);
+}
+
+.time {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.staffNote {
+  font-size: var(--text-sm);
+  color: var(--dirty-text);
+}
+
+.raw {
+  margin: 0;
+  padding: var(--space-3);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-base);
+  line-height: 1.5;
+}
+
+.why {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+
+.whyLabel {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* Editor */
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.editorLabel {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.roomInput {
+  max-width: 140px;
+  min-height: 44px;
+  font-size: var(--text-base);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.itemList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.itemRow {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.kind,
+.title {
+  min-height: 44px;
+  font-size: var(--text-base);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.title {
+  min-width: 0;
+  padding: 0 var(--space-3);
+}
+
+.removeItem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  color: var(--ink-muted);
+}
+.removeItem:hover:not(:disabled) {
+  color: var(--danger-text);
+  border-color: var(--danger-text);
+}
+.removeItem:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.itemError {
+  grid-column: 1 / -1;
+  font-size: var(--text-xs);
+  color: var(--danger-text);
+}
+
+.addItem {
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  background: transparent;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.addItem:hover:not(:disabled) {
+  border-color: var(--ink-muted);
+  color: var(--ink);
+}
+.addItem:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.editorError {
+  padding: var(--space-2) var(--space-3);
+  background: var(--danger-tint);
+  border: 1px solid #f1cfca;
+  border-radius: var(--radius-sm);
+  color: var(--danger-text);
+  font-size: var(--text-sm);
+}
+
+.editorActions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.create,
+.dismiss {
+  min-height: 46px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-base);
+  font-weight: 650;
+}
+
+.create {
+  flex: 1;
+  background: var(--ink);
+  color: var(--on-ink);
+  border: none;
+}
+.create:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.dismiss {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.dismiss:hover:not(:disabled) {
+  border-color: var(--ink-muted);
+}
+
+.create:disabled,
+.dismiss:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
