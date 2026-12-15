@@ -8,26 +8,42 @@ is empty.
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 from starlette.middleware.gzip import GZipMiddleware
+from starlette.responses import JSONResponse
 
 from app.config import settings
-from app.db import SessionLocal, init_db
+from app.db import SessionLocal, ensure_database_dir, get_db, init_db
 from app.errors import register_error_handlers
-from app.middleware import BodySizeLimitMiddleware
+from app.middleware import (
+    AccessLogMiddleware,
+    BodySizeLimitMiddleware,
+    SecurityHeadersMiddleware,
+)
 from app.ratelimit import DailyCallBudget, SlidingWindowRateLimiter
 from app.routers import cleaners, events, guest_requests, rooms, tasks
 from app.seed import seed_if_empty
 from app.static import mount_spa
 
 logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("app.main")
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    # Create the DB directory if missing, build the schema, and seed a demo board
+    # when the DB is empty. A restart with the DB file gone reseeds; an existing
+    # DB is left untouched (seed_if_empty is a no-op when rooms exist).
+    ensure_database_dir()
     init_db()
     with SessionLocal() as db:
-        seed_if_empty(db)
+        seeded = seed_if_empty(db)
+    logger.info(
+        "Startup: database ready (%s)",
+        f"seeded {seeded} rooms" if seeded else "existing data kept",
+    )
     yield
 
 
@@ -42,15 +58,29 @@ def create_app() -> FastAPI:
     )
     app.state.llm_budget = DailyCallBudget(limit=settings.llm_daily_call_limit)
 
-    # Reject oversized API bodies early (413).
+    # Middleware runs outermost-first in reverse add order. We want: access log
+    # (times everything) -> security headers -> gzip -> body-size limit -> app.
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_bytes)
     # Compress sizeable responses (room lists, the JS/CSS bundle). Tiny responses
     # are left alone so we don't pay compression cost for no gain.
     app.add_middleware(GZipMiddleware, minimum_size=500)
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(AccessLogMiddleware)
     register_error_handlers(app)
 
     @app.get("/api/health")
-    def health() -> dict[str, str]:
+    def health(db: Session = Depends(get_db)):
+        # A real readiness check: confirm the database answers. On failure return
+        # 503 in the standard error shape so a load balancer / uptime monitor can
+        # tell "process up but not ready" from "all good".
+        try:
+            db.execute(text("SELECT 1"))
+        except Exception:
+            logger.exception("Health check failed: database unavailable")
+            return JSONResponse(
+                status_code=503,
+                content={"error": "unavailable", "message": "The service is not ready."},
+            )
         return {"status": "ok"}
 
     app.include_router(rooms.router)

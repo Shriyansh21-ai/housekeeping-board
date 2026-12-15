@@ -154,6 +154,47 @@ submission note, so it stays honest.
   clone, no `.env`) confirmed the whole product builds, boots, seeds, serves the UI, and
   degrades this way.
 
+## Production readiness (Phase 5)
+
+- **Cost & abuse controls on `POST /api/guest-requests`** (the only endpoint that spends
+  money). A per-client-IP sliding-window limiter (`RATE_LIMIT_PER_MINUTE=6`,
+  `RATE_LIMIT_PER_HOUR=40`) returns `429 {error:"rate_limited"}` + `Retry-After` and does
+  **not** save the request. A per-UTC-day LLM budget (`LLM_DAILY_CALL_LIMIT=300`) degrades
+  gracefully: over budget, the request is still saved and sent to review with "Automatic
+  processing paused: daily limit reached" and **no** LLM call — nothing is lost.
+- **In-memory, per-process.** Both the limiter and the daily budget live in process memory.
+  They **reset on restart/redeploy** and are **not shared across workers**. We run a single
+  uvicorn worker (`--workers 1`), which also suits SQLite, so one process holds all state.
+  A horizontally-scaled deploy would need a shared store (Redis) — out of scope here.
+- **Client IP** comes from `--proxy-headers --forwarded-allow-ips="*"` so the limiter sees the
+  real guest IP behind Render's proxy, not the proxy's. Caveat: `X-Forwarded-For` can be
+  spoofed by a determined client, so per-IP limiting is a cost guardrail, not a security
+  boundary. Acceptable here — the daily budget is the real spend ceiling, and the worst case
+  of a spoofed IP is reaching that cap, which only degrades to review.
+- **Body & input bounds.** Request bodies over ~32 KB on `/api` are rejected with `413`
+  (Content-Length check) before parsing; `room_number` is capped at 10 chars (`422` beyond),
+  guest text stays 1–1000 chars.
+- **Security headers** on every response: `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`. A strict
+  `Content-Security-Policy` (`default-src 'self'`, no inline scripts) is applied to the SPA
+  HTML **only** — not `/docs` or `/redoc`, which load Swagger/ReDoc assets from a CDN. Verified
+  in a real browser: zero CSP violations on `/`, `/requests`, `/guest`.
+- **No CORS** anywhere (single origin), no wildcard.
+- **Health** (`GET /api/health`) runs `SELECT 1`; on a DB failure it returns `503
+  {error:"unavailable"}` so an uptime monitor / load balancer can tell "up but not ready"
+  from "healthy". Logged at DEBUG so a keep-warm monitor doesn't flood the log.
+- **Access logging**: one line per request — method, path (no query string), status, duration.
+  Never logs bodies, headers, query strings, guest text, or secrets.
+- **Ephemeral SQLite**: the DB lives on the container's ephemeral disk, seeded on startup.
+  State resets on restart/redeploy/spin-down. Startup creates the DB directory if missing,
+  builds the schema, and reseeds only when the board is empty (no duplication on an existing
+  DB). This is a documented demo trade-off: the board resets itself — see README.
+- **Known trade-off — public read endpoints, no auth.** The board, `/requests`, the mutation
+  endpoints, and `/docs` are all open (the guest page is meant to be public). This is fine for
+  a demo link but would need auth in front of the staff surfaces before real use — called out
+  in SUBMISSION_NOTE and INTERVIEW_PREP. `/docs` is left available on purpose so reviewers can
+  explore the API.
+
 ## How I used AI tools
 
 - This backend (structure, models, seed, lifecycle rules, the AI feature, tests, error

@@ -8,6 +8,7 @@ every connection, so we wire that up via an engine event below. Other databases
 import sqlite3
 from collections.abc import Generator
 from datetime import datetime, timezone
+from pathlib import Path
 
 from sqlalchemy import DateTime, create_engine, event
 from sqlalchemy.engine import Engine
@@ -66,6 +67,25 @@ def _enable_sqlite_foreign_keys(dbapi_connection, _connection_record) -> None:
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
+
+
+def ensure_database_dir() -> None:
+    """For a file-backed SQLite URL, create the parent directory if missing.
+
+    In production the DB lives at an absolute path on the container's disk
+    (e.g. sqlite:////app/data/housekeeping.db); the directory may not exist on a
+    fresh container. No-op for in-memory SQLite and non-SQLite URLs.
+    """
+    url = settings.database_url
+    prefix = "sqlite:///"
+    if not url.startswith(prefix):
+        return
+    path = url[len(prefix):]
+    if not path or path == ":memory:":
+        return
+    parent = Path(path).parent
+    if str(parent) not in ("", ".") and not parent.exists():
+        parent.mkdir(parents=True, exist_ok=True)
 
 
 def init_db() -> None:

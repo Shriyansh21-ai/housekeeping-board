@@ -112,6 +112,36 @@ def test_api_still_json_and_working(spa_client):
     assert isinstance(rooms.json(), list)
 
 
+def test_csp_on_spa_html_only(spa_client):
+    # The SPA shell carries a strict CSP...
+    root = spa_client.get("/")
+    csp = root.headers.get("content-security-policy", "")
+    assert "default-src 'self'" in csp
+    assert "frame-ancestors 'none'" in csp
+    assert "form-action 'self'" in csp
+    # 'unsafe-inline' is permitted for styles but there is no inline-script allowance.
+    assert "style-src 'self' 'unsafe-inline'" in csp
+    assert "script-src" not in csp  # scripts fall back to default-src 'self'
+
+
+def test_no_csp_on_docs_but_baseline_headers_present(spa_client):
+    # /docs loads Swagger assets from a CDN, so it must NOT get the 'self' CSP...
+    docs = spa_client.get("/docs")
+    assert docs.status_code == 200
+    header_keys = {k.lower() for k in docs.headers}
+    assert "content-security-policy" not in header_keys
+    # ...but the baseline security headers still apply.
+    assert docs.headers["x-frame-options"] == "DENY"
+    assert docs.headers["x-content-type-options"] == "nosniff"
+
+
+def test_security_headers_on_spa_html(spa_client):
+    root = spa_client.get("/")
+    assert root.headers["x-content-type-options"] == "nosniff"
+    assert root.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert root.headers["x-frame-options"] == "DENY"
+
+
 def test_boots_api_only_when_dist_missing(engine, session_factory, fake_llm, monkeypatch, tmp_path):
     missing = tmp_path / "no-dist"
     app = _build_app(engine, session_factory, fake_llm, monkeypatch, missing)
