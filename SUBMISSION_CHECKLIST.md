@@ -12,6 +12,7 @@ Tick every box before replying to their email.
 - [ ] The AI feature works live (towels + skip on 103), and the degrade/review path works.
 
 ## Secrets
+- API key expiry date: ____, credit balance checked on: ____, send a test message on the live site before submitting and before any interview.
 - [ ] `git ls-files` shows **no** `.env` and no key anywhere in the repo.
 - [ ] The key is not in the built JS bundle, the Docker image, any log, or any of the docs/report.
 - [ ] A **low monthly spend limit** is set in the Anthropic console; plan to revoke the key after review.
