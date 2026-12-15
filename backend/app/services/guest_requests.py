@@ -8,10 +8,14 @@ never a 500, never a fabricated task.
 """
 
 import json
+from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+if TYPE_CHECKING:
+    from app.ratelimit import DailyCallBudget
 
 from app.errors import ConflictError, NotFoundError, ValidationFailed
 from app.llm import LLMClient, LLMError
@@ -83,7 +87,11 @@ def _apply_items(
 
 
 def create_guest_request(
-    db: Session, llm: LLMClient, room_number: str, text: str
+    db: Session,
+    llm: LLMClient,
+    room_number: str,
+    text: str,
+    budget: "DailyCallBudget | None" = None,
 ) -> tuple[GuestRequest, list[Task]]:
     room = db.get(Room, room_number)
 
@@ -109,7 +117,14 @@ def create_guest_request(
         db.commit()
         return req, []
 
-    # 3. Call the LLM (no DB transaction held open across the call).
+    # 3. Daily LLM budget. When the day's cap is reached we DO NOT call the LLM;
+    #    the request is still saved and sent to staff review, so nothing is lost.
+    if budget is not None and not budget.try_consume():
+        req.error = "Automatic processing paused: daily limit reached"
+        db.commit()
+        return req, []
+
+    # 4. Call the LLM (no DB transaction held open across the call).
     try:
         raw = llm.extract(text)
     except LLMError as exc:
@@ -117,7 +132,7 @@ def create_guest_request(
         db.commit()
         return req, []
 
-    # 4. Validate. Invalid / non-conforming output is kept verbatim (truncated).
+    # 5. Validate. Invalid / non-conforming output is kept verbatim (truncated).
     try:
         output = LLMOutput.model_validate(raw)
     except ValidationError:
@@ -126,7 +141,7 @@ def create_guest_request(
         db.commit()
         return req, []
 
-    # 5. Success requires valid output, unclear false, and at least one item.
+    # 6. Success requires valid output, unclear false, and at least one item.
     if output.unclear or not output.items:
         req.parsed_result = output.model_dump()
         req.error = output.reason or "The request was unclear and needs review"

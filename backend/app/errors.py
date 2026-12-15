@@ -20,16 +20,24 @@ logger = logging.getLogger("app.errors")
 
 
 class AppError(Exception):
-    """Base for errors we raise deliberately. Carries a machine code + message."""
+    """Base for errors we raise deliberately. Carries a machine code + message,
+    and optional response headers (e.g. Retry-After on a 429)."""
 
     status_code: int = 400
     error: str = "error"
 
-    def __init__(self, message: str, *, error: str | None = None):
+    def __init__(
+        self,
+        message: str,
+        *,
+        error: str | None = None,
+        headers: dict[str, str] | None = None,
+    ):
         super().__init__(message)
         self.message = message
         if error is not None:
             self.error = error
+        self.headers = headers or {}
 
 
 class NotFoundError(AppError):
@@ -47,6 +55,20 @@ class ValidationFailed(AppError):
     error = "validation_failed"
 
 
+class RateLimited(AppError):
+    """429 for a client over the per-IP request rate. The request is not saved."""
+
+    status_code = 429
+    error = "rate_limited"
+
+    def __init__(self, retry_after: int):
+        super().__init__(
+            "You're sending requests too quickly. Please wait a minute and try again.",
+            error="rate_limited",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
 def _body(error: str, message: str) -> dict[str, str]:
     return {"error": error, "message": message}
 
@@ -54,7 +76,11 @@ def _body(error: str, message: str) -> dict[str, str]:
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def _app_error(_: Request, exc: AppError) -> JSONResponse:
-        return JSONResponse(status_code=exc.status_code, content=_body(exc.error, exc.message))
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=_body(exc.error, exc.message),
+            headers=exc.headers or None,
+        )
 
     @app.exception_handler(RequestValidationError)
     async def _request_validation(_: Request, exc: RequestValidationError) -> JSONResponse:

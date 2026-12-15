@@ -31,5 +31,16 @@ class Settings(BaseSettings):
     llm_model: str | None = None
     llm_timeout_seconds: float = 10.0
 
+    # Abuse controls for POST /api/guest-requests (the only endpoint that spends
+    # money). The rate limiter is in-memory and per client IP; the daily budget is
+    # an in-memory counter keyed by UTC date. Both reset on restart and are
+    # per-process (single worker) — see NOTES.md.
+    rate_limit_per_minute: int = 6
+    rate_limit_per_hour: int = 40
+    llm_daily_call_limit: int = 300
+
+    # Reject request bodies larger than this on /api (Content-Length check -> 413).
+    max_request_bytes: int = 32768
+
 
 settings = Settings()

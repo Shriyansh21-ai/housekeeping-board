@@ -182,7 +182,7 @@ def _items_from_parsed(parsed: dict | None) -> list[Item]:
 # --- writes ----------------------------------------------------------------
 
 class GuestRequestCreate(BaseModel):
-    room_number: str
+    room_number: str = Field(min_length=1, max_length=10)
     text: str = Field(min_length=1, max_length=1000)
 
     @field_validator("text")

@@ -144,8 +144,7 @@ export function GuestPage({ initialRoom }: { initialRoom: string | null }) {
 
               {phase === "error" && submitError && (
                 <p className={styles.sendError} role="alert">
-                  {submitError} Your message wasn't sent — it's still here, please try
-                  again.
+                  {submitError} Your message wasn't sent — it's still here.
                 </p>
               )}
 
