@@ -6,3 +6,13 @@ __pycache__/
 node_modules/
 frontend/dist/
 .pytest_cache/
+
+# Documentation and generated artifacts
+*.md
+!README.md
+!SUBMISSION_NOTE.md
+!NOTES.md
+docs/*
+!docs/screenshots/
+!docs/screenshots/**
+*.log
