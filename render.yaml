@@ -1,0 +1,35 @@
+# Render Blueprint — one free Docker web service in Frankfurt.
+# Field names verified against Render's current Blueprint spec (render.com/docs/blueprint-spec):
+#   runtime: docker (not the deprecated `env`), autoDeployTrigger (supersedes `autoDeploy`).
+#
+# The LLM API key is NOT in this file. `sync: false` makes Render prompt for it once in
+# the dashboard, where it is stored encrypted. DATABASE_URL and FRONTEND_DIST_DIR are baked
+# into the image (see Dockerfile ENV) and are intentionally not repeated here.
+services:
+  - type: web
+    name: housekeeping-board
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: frankfurt
+    healthCheckPath: /api/health
+    # No auto-deploy: deploys are manual, so a Manual Deploy is also how we reset the
+    # (ephemeral) demo data. "off" is quoted so YAML doesn't read it as the boolean false.
+    autoDeployTrigger: "off"
+    envVars:
+      - key: LLM_PROVIDER
+        value: anthropic
+      - key: LLM_MODEL
+        value: claude-haiku-5-5
+      - key: LLM_TIMEOUT_SECONDS
+        value: "10"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "6"
+      - key: RATE_LIMIT_PER_HOUR
+        value: "40"
+      - key: LLM_DAILY_CALL_LIMIT
+        value: "300"
+      # Secret: entered once in the Render dashboard when the Blueprint is applied.
+      # Never commit the real key here.
+      - key: LLM_API_KEY
+        sync: false
