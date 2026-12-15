@@ -170,6 +170,23 @@ def test_dismiss_keeps_record_and_blocks_second_action(client, fake_llm):
     assert again.status_code == 409
 
 
-def test_build_llm_client_is_null_when_unconfigured():
-    # With no provider/key in the environment, the factory returns the fallback.
+def test_build_llm_client_is_null_when_unconfigured(monkeypatch):
+    # Control the config here so the test is hermetic — it must not depend on
+    # whether a developer happens to have a real key in backend/.env.
+    import app.llm as llm_module
+
+    monkeypatch.setattr(llm_module.settings, "llm_provider", None)
+    monkeypatch.setattr(llm_module.settings, "llm_api_key", None)
     assert isinstance(build_llm_client(), NullLLMClient)
+
+
+def test_build_llm_client_is_anthropic_when_configured(monkeypatch):
+    # With a provider + key present, the factory wires up the real client.
+    from app.llm import AnthropicLLMClient
+
+    import app.llm as llm_module
+
+    monkeypatch.setattr(llm_module.settings, "llm_provider", "anthropic")
+    monkeypatch.setattr(llm_module.settings, "llm_api_key", "sk-ant-test-not-real")
+    monkeypatch.setattr(llm_module.settings, "llm_model", "claude-haiku-5-5")
+    assert isinstance(build_llm_client(), AnthropicLLMClient)

@@ -109,7 +109,7 @@ def build_llm_client() -> LLMClient:
     if settings.llm_provider == "anthropic" and settings.llm_api_key:
         return AnthropicLLMClient(
             api_key=settings.llm_api_key,
-            model=settings.llm_model or "claude-haiku-4-5",
+            model=settings.llm_model or "claude-haiku-5-5",
             timeout_seconds=settings.llm_timeout_seconds,
         )
     return NullLLMClient()
