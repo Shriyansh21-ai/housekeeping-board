@@ -1,0 +1,33 @@
+# Keep the build context small and ensure no secret or local artifact enters the
+# image. The LLM key lives only in backend/.env (never copied) and in the host's
+# runtime env.
+
+.git
+.gitignore
+
+# Secrets — never copy any .env into the image.
+.env
+**/.env
+backend/.env
+
+# Python local artifacts / virtualenvs / caches
+**/.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+**/.pytest_cache
+backend/.ruff_cache
+
+# Node + prebuilt front end (the image builds dist fresh in stage 1)
+**/node_modules
+frontend/dist
+
+# Databases and test artifacts
+*.db
+**/*.db
+tsconfig.*.tsbuildinfo
+
+# Docs, screenshots, reports — not needed at runtime
+docs/
+scripts/__pycache__
+REPORT_*.md
