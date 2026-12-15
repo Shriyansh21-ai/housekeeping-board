@@ -212,16 +212,21 @@ submission note, so it stays honest.
   `git clone` with no `.env`. Every count and outcome in `REPORT_PHASE4.md` is copied from an
   actual run. The one thing I could not do is exercise the real model — still no key.
 
-## What's next (Phase 5 — deployment)
+## What's done in Phase 5 / what's still next
 
-- **Run the live-LLM gate.** Add the real key, run `pytest -m live` and the `--llm` smoke /
-  real-AI browser journey, record outputs and latency, and do any small prompt tuning the 6
-  prompts surface (before/after). This is the one thing Phase 4 could not complete.
-- **Deploy as one service** (single origin is already the shape). Pin a specific Python in a
-  Dockerfile; serve `uvicorn`/`gunicorn` behind the host's TLS. Pick host, region, and
-  persistence (SQLite file on a volume vs managed Postgres via `DATABASE_URL`).
-- **Auth in front of staff surfaces** — the board, `/requests`, and the mutation endpoints are
-  currently open; the guest page stays public. Needed before this is more than a demo link.
-- **Known gaps carried forward:** no migrations (`create_all` only); the booking-events
-  reverse-order limitation (check-in on a dirty room is ignored); no rate limiting. All called
-  out above and deferred by the brief.
+Phase 5 containerised the app (multi-stage Docker: Node builds the SPA, Python runs it,
+non-root, `$PORT`), added a Render Blueprint (`render.yaml`, free Docker web service, Frankfurt),
+and the production hardening documented above (cost/abuse controls, security headers + SPA-only
+CSP, DB-backed health, access logging). The model id was confirmed via the Models API
+(`claude-haiku-5-5`). Docker is not installed locally, so the first image build happens on Render;
+the production start command was verified locally instead (built dist, `$PORT`, fresh DB path, no
+`.env`). See `REPORT_PHASE5.md`.
+
+Genuinely next (beyond this submission):
+
+- **Postgres + real migrations** (Alembic) to replace `create_all` + ephemeral SQLite.
+- **Auth** on the staff board / `/requests` / mutation endpoints, with a separate public guest surface.
+- **Undo on checkout** and **real-time updates** (replace polling).
+- **Per-hotel configuration** and **better booking-event reconciliation** (today a check-in on a
+  dirty room is ignored — the simple event model doesn't reverse a prior checkout).
+- **Shared-store limiter/budget** (Redis) if the app ever needs more than one worker/instance.
